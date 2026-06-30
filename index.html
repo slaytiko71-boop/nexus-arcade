@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>NEXUS ARCADE | PREMIUM HUB</title>
+    <style>
+        :root { --neon: #8b5cf6; --bg-dark: #050508; }
+        body { 
+            margin: 0; 
+            background: linear-gradient(135deg, #050508 0%, #1a1033 50%, #050508 100%); 
+            background-attachment: fixed;
+            color: white; font-family: 'Segoe UI', sans-serif; 
+            min-height: 100vh; overflow-x: hidden; user-select: none;
+        }
+        h1 { text-align: center; font-size: 5rem; text-transform: uppercase; letter-spacing: 10px; margin-top: 60px; color: #fff; text-shadow: 0 0 30px var(--neon); }
+        #game-container { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 50px; padding: 80px; }
+        .game-card { 
+            background: rgba(255, 255, 255, 0.03); 
+            border: 1px solid rgba(139, 92, 246, 0.3); 
+            padding: 40px; border-radius: 30px; backdrop-filter: blur(20px); 
+            cursor: pointer; transition: 0.5s; text-align: center;
+        }
+        .game-card:hover { 
+            transform: scale(1.08); 
+            border-color: var(--neon); 
+            box-shadow: 0 0 50px rgba(139, 92, 246, 0.4); 
+        }
+        .del-btn { display: none; margin-top: 20px; background: #ff0000; border: none; padding: 10px 20px; color: white; border-radius: 10px; cursor: pointer; }
+        #modal { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,0.9); padding: 50px; border: 2px solid var(--neon); border-radius: 30px; z-index: 100; }
+    </style>
+</head>
+<body>
+    <h1>NEXUS ARCADE</h1>
+    <div id="game-container"></div>
+
+    <div id="modal">
+        <input type="file" id="f" accept=".html" style="color:white;">
+        <button onclick="upload()">Injecter le Jeu</button>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js";
+        import { getDatabase, ref, onValue, push, remove } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-database.js";
+
+        const firebaseConfig = { apiKey: "AIzaSyDMz_c8tb7Boj4O51cgGRNWPTHG6M9ZTb4", databaseURL: "https://nexus-ai-arcade-default-rtdb.firebaseio.com", projectId: "nexus-ai-arcade", storageBucket: "nexus-ai-arcade.firebasestorage.app", messagingSenderId: "41129653835", appId: "1:41129653835:web:35ecd9e7fb51deb5017fce" };
+        const db = getDatabase(initializeApp(firebaseConfig));
+
+        // Fonction d'ouverture en plein écran forcée
+        window.openGame = (code) => {
+            const w = window.open("", "_blank", "toolbar=no,location=no,status=no,menubar=no,scrollbars=yes,resizable=yes");
+            if (w) {
+                w.resizeTo(screen.availWidth, screen.availHeight);
+                w.moveTo(0, 0);
+            }
+            const encoded = btoa(unescape(encodeURIComponent(code)));
+            w.document.write(`
+                <html>
+                <head><style>body { margin:0; overflow:hidden; background:#000; }</style></head>
+                <body>
+                    <script>
+                        const raw = atob("${encoded}");
+                        document.write(decodeURIComponent(escape(raw)));
+                        document.addEventListener('contextmenu', e => e.preventDefault());
+                        document.addEventListener('keydown', (e) => {
+                            if (e.key === 'F12' || (e.ctrlKey && (e.key === 'u' || e.key === 'i' || e.key === 'c'))) {
+                                e.preventDefault();
+                            }
+                        });
+                    <\/script>
+                </body>
+                </html>
+            `);
+        };
+
+        onValue(ref(db, 'games'), (s) => {
+            const cont = document.getElementById('game-container');
+            cont.innerHTML = '';
+            s.forEach(c => {
+                const data = c.val();
+                const card = document.createElement('div');
+                card.className = 'game-card';
+                card.innerHTML = `<h3>${data.title}</h3><p style="opacity:0.6;">Cliquez pour lancer</p><button class="del-btn" onclick="event.stopPropagation(); deleteGame('${c.key}')">Supprimer</button>`;
+                card.onclick = () => openGame(data.code);
+                cont.appendChild(card);
+            });
+        });
+
+        window.upload = () => {
+            const f = document.getElementById('f').files[0];
+            const r = new FileReader();
+            r.onload = (e) => { push(ref(db, 'games'), { title: f.name, code: e.target.result }); location.reload(); };
+            r.readAsText(f);
+        };
+
+        window.deleteGame = (id) => remove(ref(db, 'games/' + id));
+
+        let keys = "";
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'F12' || (e.ctrlKey && (e.key === 'u' || e.key === 'i' || e.key === 'c'))) e.preventDefault();
+            keys += e.key.toLowerCase();
+            if(keys.includes("ascft")) { document.getElementById('modal').style.display = 'block'; keys = ""; }
+            if(keys.includes("tfcsa")) { document.querySelectorAll('.del-btn').forEach(b => b.style.display = 'block'); keys = ""; }
+            if(keys.length > 10) keys = "";
+        });
+    </script>
+</body>
+</html>
